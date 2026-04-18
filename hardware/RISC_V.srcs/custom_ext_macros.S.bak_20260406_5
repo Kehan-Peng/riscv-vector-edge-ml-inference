@@ -1,0 +1,45 @@
+/* GNU assembler convenience macros for the custom extensions. */
+
+.macro V rd, rs1, rs2
+  .insn r 0x0B, 0, 0x00, \rd, \rs1, \rs2
+.endm
+
+.macro VR rd, rs1, rs2
+  .insn r 0x0B, 0, 0x01, \rd, \rs1, \rs2
+.endm
+
+.macro VCOM rd, rs1, rs2
+  .insn r 0x0B, 0, 0x02, \rd, \rs1, \rs2
+.endm
+
+.macro CONV3 rd, rs1, rs2
+  .insn r 0x0B, 0, 0x03, \rd, \rs1, \rs2
+.endm
+
+.macro MUL3 rd, rs1, rs2
+  .insn r 0x0B, 0, 0x04, \rd, \rs1, \rs2
+.endm
+
+.macro MZERO md
+  .word ((31 << 27) | (0 << 25) | (0 << 20) | (0 << 15) | (0 << 12) | (0 << 10) | ((\md) << 7) | 0x2B)
+.endm
+
+.macro MLD_W md, rs1, rs2
+  .word ((0 << 27) | (0 << 25) | ((\rs2) << 20) | ((\rs1) << 15) | (0 << 12) | (2 << 10) | ((\md) << 7) | 0x2B)
+.endm
+
+.macro MST_W ms, rs1, rs2
+  .word ((1 << 27) | (2 << 25) | ((\rs2) << 20) | ((\rs1) << 15) | (0 << 12) | (2 << 10) | ((\ms) << 7) | 0x2B)
+.endm
+
+.macro MMASA_W md, ms1, ms2
+  .word ((30 << 27) | (0 << 25) | ((\ms2) << 21) | ((\ms1) << 18) | ((\md) << 15) | (0 << 12) | (2 << 10) | 0x2B)
+.endm
+
+.macro MMADA_H md, ms1, ms2
+  .word ((28 << 27) | (0 << 25) | ((\ms2) << 21) | ((\ms1) << 18) | ((\md) << 15) | (0 << 12) | (1 << 10) | 0x2B)
+.endm
+
+.macro MMAQA_B md, ms1, ms2
+  .word ((2 << 27) | (0 << 25) | ((\ms2) << 21) | ((\ms1) << 18) | ((\md) << 15) | (0 << 12) | (0 << 10) | 0x2B)
+.endm

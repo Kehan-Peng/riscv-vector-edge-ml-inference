@@ -1,0 +1,35 @@
+flowchart LR
+    subgraph SW["Software-visible stack"]
+        APP["Applications / tests / demo"]
+        API["C wrappers + inline assembly"]
+        REF["C golden reference model"]
+        QEMU["Patched QEMU 6.2.0 semantic model"]
+        APP --> API
+        APP --> REF
+        APP --> QEMU
+    end
+
+    subgraph HW["Teaching-oriented RISC-V soft core"]
+        DEC["Instruction decode / control"]
+        RF["Scalar integer register file"]
+        PVU["PackedValueVectorUnit<br/>vadd8 / vabsdiff8 / vcmpgt8 / vdot3r / vdot3f"]
+        MCTRL["Matrix instruction control"]
+        MRF["Matrix register file<br/>m0..m7, 8 x 16 x 32-bit words"]
+        MMAC["4 x 4 matrix MAC engine<br/>mmasa.w / mmada.h / mmaqa.b"]
+        LSU["Scalar + matrix load/store path"]
+
+        DEC --> RF
+        DEC --> PVU
+        DEC --> MCTRL
+        MCTRL --> MRF
+        MRF --> MMAC
+        MMAC --> MRF
+        MCTRL --> LSU
+        LSU --> MRF
+        MRF --> LSU
+    end
+
+    MEM["Data memory / external memory system"]
+
+    API --> DEC
+    LSU <--> MEM

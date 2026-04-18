@@ -1,0 +1,1 @@
+--nolog -debug "typical" -top "test_RV_custom" -s "test_RV_custom_sim" 

@@ -1,0 +1,107 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2023 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2023.2 (win64) Build 4029153 Fri Oct 13 20:14:34 MDT 2023
+| Date         : Wed Dec 17 16:18:01 2025
+| Host         : DESKTOP-AIOQH4B running 64-bit major release  (build 9200)
+| Command      : report_control_sets -verbose -file TOP_control_sets_placed.rpt
+| Design       : TOP
+| Device       : xc7a100t
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Control Set Information
+
+Table of Contents
+-----------------
+1. Summary
+2. Histogram
+3. Flip-Flop Distribution
+4. Detailed Control Set Information
+
+1. Summary
+----------
+
++----------------------------------------------------------+-------+
+|                          Status                          | Count |
++----------------------------------------------------------+-------+
+| Total control sets                                       |    29 |
+|    Minimum number of control sets                        |    29 |
+|    Addition due to synthesis replication                 |     0 |
+|    Addition due to physical synthesis replication        |     0 |
+| Unused register locations in slices containing registers |   120 |
++----------------------------------------------------------+-------+
+* Control sets can be merged at opt_design using control_set_merge or merge_equivalent_drivers
+** Run report_qor_suggestions for automated merging and remapping suggestions
+
+
+2. Histogram
+------------
+
++--------------------+-------+
+|       Fanout       | Count |
++--------------------+-------+
+| Total control sets |    29 |
+| >= 0 to < 4        |     7 |
+| >= 4 to < 6        |    10 |
+| >= 6 to < 8        |     4 |
+| >= 8 to < 10       |     2 |
+| >= 10 to < 12      |     1 |
+| >= 12 to < 14      |     1 |
+| >= 14 to < 16      |     1 |
+| >= 16              |     3 |
++--------------------+-------+
+* Control sets can be remapped at either synth_design or opt_design
+
+
+3. Flip-Flop Distribution
+-------------------------
+
++--------------+-----------------------+------------------------+-----------------+--------------+
+| Clock Enable | Synchronous Set/Reset | Asynchronous Set/Reset | Total Registers | Total Slices |
++--------------+-----------------------+------------------------+-----------------+--------------+
+| No           | No                    | No                     |              66 |           28 |
+| No           | No                    | Yes                    |              13 |            4 |
+| No           | Yes                   | No                     |              58 |           24 |
+| Yes          | No                    | No                     |              37 |           15 |
+| Yes          | No                    | Yes                    |               5 |            2 |
+| Yes          | Yes                   | No                     |              53 |           19 |
++--------------+-----------------------+------------------------+-----------------+--------------+
+
+
+4. Detailed Control Set Information
+-----------------------------------
+
++----------------------+------------------------------------------------------+-------------------------------------------+------------------+----------------+--------------+
+|     Clock Signal     |                     Enable Signal                    |              Set/Reset Signal             | Slice Load Count | Bel Load Count | Bels / Slice |
++----------------------+------------------------------------------------------+-------------------------------------------+------------------+----------------+--------------+
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/PMOD_CS_i_1_n_0                  | RESET_IBUF                                |                1 |              1 |         1.00 |
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/PMOD_DC_i_2_n_0                  | PmodOLEDrgb_bitmap1/PMOD_DC_i_1_n_0       |                1 |              1 |         1.00 |
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/PMOD_DC_i_2_n_0                  | PmodOLEDrgb_bitmap1/PMOD_VCCEN_i_1_n_0    |                1 |              1 |         1.00 |
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/PMOD_RES_i_2_n_0                 | PmodOLEDrgb_bitmap1/PMOD_RES_i_1_n_0      |                1 |              1 |         1.00 |
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/PMOD_EN_i_1_n_0                  | RESET_IBUF                                |                1 |              1 |         1.00 |
+|  CLK_undiv_IBUF_BUFG | UART1/uart_tx_data                                   | RESET_IBUF                                |                1 |              1 |         1.00 |
+|  CLK_undiv_IBUF_BUFG | ADXL362Ctrl1/SPI_Interface/SHIFT_TICK_IN             |                                           |                2 |              3 |         1.50 |
+|  CLK_undiv_IBUF_BUFG |                                                      | PmodOLEDrgb_bitmap1/wait_cnt[22]_i_1_n_0  |                3 |              4 |         1.33 |
+|  CLK_undiv_IBUF_BUFG |                                                      | SevenSegAn[7]_i_1_n_0                     |                2 |              4 |         2.00 |
+|  CLK_undiv_IBUF_BUFG |                                                      | SevenSegAn_reg[3]_i_1_n_6                 |                2 |              4 |         2.00 |
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/spi_rem_bits[3]_i_1_n_0          |                                           |                2 |              4 |         2.00 |
+|  CLK_undiv_IBUF_BUFG | UART1/oversample_baud_tick__0                        | RESET_IBUF                                |                1 |              4 |         4.00 |
+|  CLK_undiv_IBUF_BUFG | ADXL362Ctrl1/Cmd_Reg[0]_1                            | ADXL362Ctrl1/Cmd_Reg[0][6]_i_1_n_0        |                1 |              4 |         4.00 |
+|  CLK_undiv_IBUF_BUFG | ADXL362Ctrl1/FSM_sequential_StC_Adxl_Ctrl[3]_i_1_n_0 | RESET_IBUF                                |                2 |              4 |         2.00 |
+|  CLK_undiv_IBUF_BUFG | ADXL362Ctrl1/Cnt_Num_Reads[3]_i_2_n_0                | ADXL362Ctrl1/Reset_Cnt_Num_Reads          |                1 |              4 |         4.00 |
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/OLED_FSM[4]_i_1_n_0              | RESET_IBUF                                |                2 |              5 |         2.50 |
+|  CLK_undiv_IBUF_BUFG | ADXL362Ctrl1/Cmd_Reg[1][6]_i_2_n_0                   | ADXL362Ctrl1/Cmd_Reg[1]0_in[7]            |                1 |              5 |         5.00 |
+|  CLK_undiv_IBUF_BUFG |                                                      | ADXL362Ctrl1/SPI_Interface/SCLK_2X_DIV0   |                2 |              6 |         3.00 |
+|  CLK_undiv_IBUF_BUFG | ADXL362Ctrl1/Cmd_Reg[2]_0                            | ADXL362Ctrl1/Cmd_Reg[2][7]                |                1 |              6 |         6.00 |
+|  CLK_undiv_IBUF_BUFG | ADXL362Ctrl1/D_Send[6]_i_1_n_0                       | RESET_IBUF                                |                2 |              7 |         3.50 |
+|  LED_OBUF[8]         |                                                      | RESET_IBUF                                |                3 |              7 |         2.33 |
+|  CLK_undiv_IBUF_BUFG | CLK_DIVIDER_ON_SET.CLK_i_1_n_0                       |                                           |                3 |              8 |         2.67 |
+|  CLK_undiv_IBUF_BUFG | ADXL362Ctrl1/SPI_Interface/MOSI_REG[7]_i_1_n_0       |                                           |                1 |              8 |         8.00 |
+|  CLK_undiv_IBUF_BUFG |                                                      | ADXL362Ctrl1/Cnt_SS_Inactive0             |                4 |             10 |         2.50 |
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/read_addr0                       | PmodOLEDrgb_bitmap1/read_addr[11]_i_1_n_0 |                4 |             13 |         3.25 |
+|  CLK_undiv_IBUF_BUFG | PmodOLEDrgb_bitmap1/spi_shift_reg[15]_i_1_n_0        |                                           |                7 |             15 |         2.14 |
+|  CLK_undiv_IBUF_BUFG |                                                      | ADXL362Ctrl1/Sample_Rate_Div[0]_i_1_n_0   |                5 |             17 |         3.40 |
+|  CLK_undiv_IBUF_BUFG |                                                      | RESET_IBUF                                |                7 |             19 |         2.71 |
+|  CLK_undiv_IBUF_BUFG |                                                      |                                           |               28 |             66 |         2.36 |
++----------------------+------------------------------------------------------+-------------------------------------------+------------------+----------------+--------------+
+
+

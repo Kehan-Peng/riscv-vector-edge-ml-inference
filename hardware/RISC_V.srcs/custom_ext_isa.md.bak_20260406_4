@@ -1,0 +1,52 @@
+# Custom ISA Extension Notes
+
+This project adds two custom instruction groups to the RV32I core in `RV.v`.
+
+## 1. Lightweight value/vector instructions
+
+Opcode space: `CUSTOM-0` (`0x0B`), `funct3 = 000`, R-type layout.
+
+These instructions reuse scalar integer registers as packed vector containers.
+`x[31:24] | x[23:16] | x[15:8] | x[7:0]` is treated as four signed 8-bit lanes.
+
+- `V rd, rs1, rs2`
+  - Enc: `funct7 = 0x00`
+  - Semantics: packed 4x int8 add, lane-wise wraparound.
+- `VR rd, rs1, rs2`
+  - Enc: `funct7 = 0x01`
+  - Semantics: packed 4x int8 absolute difference, lane-wise.
+- `VCOM rd, rs1, rs2`
+  - Enc: `funct7 = 0x02`
+  - Semantics: signed packed compare `rs1[i] > rs2[i]`, result lane is `0xFF` or `0x00`.
+- `CONV3 rd, rs1, rs2`
+  - Enc: `funct7 = 0x03`
+  - Semantics: 3-tap convolution on the low 3 lanes:
+    `rd = rs1.b0*rs2.b2 + rs1.b1*rs2.b1 + rs1.b2*rs2.b0`
+- `MUL3 rd, rs1, rs2`
+  - Enc: `funct7 = 0x04`
+  - Semantics: 3-tap dot product on the low 3 lanes:
+    `rd = rs1.b0*rs2.b0 + rs1.b1*rs2.b1 + rs1.b2*rs2.b2`
+
+## 2. Matrix / systolic-array instructions
+
+Opcode space: `CUSTOM-1` (`0x2B`), `funct3 = 000`.
+
+Architectural state:
+- Matrix register file: `m0..m7`
+- Each matrix register holds `4x4 x 32-bit` words.
+
+Implemented instructions:
+- `mzero md`
+- `mld.w md, rs1, rs2`   ; base in `rs1`, byte stride in `rs2`
+- `mst.w ms, rs1, rs2`
+- `mmasa.w md, ms1, ms2` ; int32 accumulate
+- `mmada.h md, ms1, ms2` ; packed int16x2 accumulate
+- `mmaqa.b md, ms1, ms2` ; packed int8x4 accumulate
+
+The matrix engine uses a dedicated `SystolicArray4x4Int` block. The current lab-scale core keeps a 32-bit memory interface, so `mld.w`/`mst.w` stream one word per cycle, while the compute phase behaves like a 4x4 systolic-array style MMAC stage.
+
+## Validation status
+
+- HDL-level implementation completed.
+- A standalone XSIM testbench is provided in `test_RV_custom.v`.
+- Actual QEMU validation is not executed in this environment because `qemu-riscv32` and a patched custom-op decoder/toolchain are not installed locally.

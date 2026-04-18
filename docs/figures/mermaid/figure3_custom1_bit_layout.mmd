@@ -1,0 +1,26 @@
+flowchart TB
+    subgraph LS["Load / store / zero form of CUSTOM-1"]
+        LS0["[31:27] matrix_major"]
+        LS1["[26:25] format"]
+        LS2["[24:20] rs2<br/>stride"]
+        LS3["[19:15] rs1<br/>base"]
+        LS4["[14:12] funct3<br/>000"]
+        LS5["[11:10] matrix_low"]
+        LS6["[9:7] mreg<br/>md / ms"]
+        LS7["[6:0] opcode<br/>0x2B / CUSTOM-1"]
+        LS0 --> LS1 --> LS2 --> LS3 --> LS4 --> LS5 --> LS6 --> LS7
+    end
+
+    subgraph MAC["MAC form of CUSTOM-1"]
+        M0["[31:27] matrix_major"]
+        M1["[26:25] format"]
+        M2["[24] fixed 0"]
+        M3["[23:21] ms2"]
+        M4["[20:18] ms1"]
+        M5["[17:15] md"]
+        M6["[14:12] funct3<br/>000"]
+        M7["[11:10] matrix_low"]
+        M8["[9:7] reserved<br/>000"]
+        M9["[6:0] opcode<br/>0x2B / CUSTOM-1"]
+        M0 --> M1 --> M2 --> M3 --> M4 --> M5 --> M6 --> M7 --> M8 --> M9
+    end

@@ -1,0 +1,376 @@
+`timescale 1ns / 1ps
+/*
+----------------------------------------------------------------------------------
+-- Company: NUS
+-- Engineer: (c) Rajesh Panicker / modified by Codex
+--
+-- Module Name: RV
+-- Description: Single-cycle RV32I core with a quadrilatero-style matrix extension
+--              derived from the X-HEEP / T-HEAD matrix subset.
+--
+-- Notes:
+--   - Keeps the original Wrapper memory interface unchanged.
+--   - Implements matrix registers m0-m7 (4x4 x 32-bit words each).
+--   - Implements mzero, mld.w, mst.w, mmasa.w, mmada.h, mmaqa.b.
+--   - fp32/fmmacc.s and the original CORE-V-X-IF/OBI integration are NOT reproduced
+--     in this lab-scale core; this file reproduces the functional integer subset only.
+----------------------------------------------------------------------------------
+*/
+
+module RV #(
+    parameter PC_INIT = 32'h00400000
+)(
+    input CLK,
+    input RESET,
+    input [31:0] Instr,
+    input [31:0] ReadData_in,
+    output reg MemRead,
+    output reg [3:0] MemWrite_out,
+    output reg [31:0] PC,
+    output reg [31:0] ALUResult,
+    output reg [31:0] WriteData_out
+);
+
+localparam OPCODE_LUI      = 7'b0110111;
+localparam OPCODE_AUIPC    = 7'b0010111;
+localparam OPCODE_JAL      = 7'b1101111;
+localparam OPCODE_JALR     = 7'b1100111;
+localparam OPCODE_BRANCH   = 7'b1100011;
+localparam OPCODE_LOAD     = 7'b0000011;
+localparam OPCODE_STORE    = 7'b0100011;
+localparam OPCODE_OP_IMM   = 7'b0010011;
+localparam OPCODE_OP       = 7'b0110011;
+localparam OPCODE_MATRIX   = 7'b0101011;
+
+localparam MAT_IDLE        = 2'b00;
+localparam MAT_LOAD        = 2'b01;
+localparam MAT_STORE       = 2'b10;
+
+localparam STACK_INIT      = 32'h100101FC;
+
+reg [31:0] regs [0:31];
+reg [31:0] mrf [0:127];
+
+reg [1:0]  mat_state;
+reg [2:0]  mat_reg_id;
+reg [31:0] mat_base;
+reg [31:0] mat_stride;
+reg [3:0]  mat_index;
+
+reg        scalar_reg_write;
+reg [4:0]  scalar_rd;
+reg [31:0] scalar_wd;
+reg [31:0] next_pc;
+
+reg        branch_taken;
+reg signed [31:0] mat_acc;
+reg [31:0] mat_word_a;
+reg [31:0] mat_word_b;
+
+integer i;
+integer j;
+integer k;
+integer e;
+
+wire [6:0] opcode = Instr[6:0];
+wire [2:0] funct3 = Instr[14:12];
+wire [6:0] funct7 = Instr[31:25];
+wire [4:0] rs1    = Instr[19:15];
+wire [4:0] rs2    = Instr[24:20];
+wire [4:0] rd     = Instr[11:7];
+
+wire [31:0] rs1_data = (rs1 == 5'd0) ? 32'd0 : regs[rs1];
+wire [31:0] rs2_data = (rs2 == 5'd0) ? 32'd0 : regs[rs2];
+
+wire [31:0] imm_i = {{20{Instr[31]}}, Instr[31:20]};
+wire [31:0] imm_s = {{20{Instr[31]}}, Instr[31:25], Instr[11:7]};
+wire [31:0] imm_b = {{19{Instr[31]}}, Instr[31], Instr[7], Instr[30:25], Instr[11:8], 1'b0};
+wire [31:0] imm_u = {Instr[31:12], 12'b0};
+wire [31:0] imm_j = {{11{Instr[31]}}, Instr[31], Instr[19:12], Instr[20], Instr[30:21], 1'b0};
+
+wire is_matrix_instr = (opcode == OPCODE_MATRIX) && (funct3 == 3'b000);
+wire [4:0] matrix_major = Instr[31:27];
+wire [1:0] matrix_low   = Instr[11:10];
+wire [2:0] matrix_reg   = Instr[9:7];
+
+wire [1:0] mat_row = mat_index[3:2];
+wire [1:0] mat_col = mat_index[1:0];
+wire [31:0] mat_addr = mat_base + (mat_row * mat_stride) + {28'd0, mat_col, 2'b00};
+wire [6:0] mat_flat_index = {mat_reg_id, mat_index};
+
+function signed [31:0] dot_i32;
+    input [31:0] a;
+    input [31:0] b;
+    reg signed [63:0] product;
+    begin
+        product = $signed(a) * $signed(b);
+        dot_i32 = product[31:0];
+    end
+endfunction
+
+function signed [31:0] dot_i16;
+    input [31:0] a;
+    input [31:0] b;
+    reg signed [15:0] a0;
+    reg signed [15:0] a1;
+    reg signed [15:0] b0;
+    reg signed [15:0] b1;
+    begin
+        a0 = a[15:0];
+        a1 = a[31:16];
+        b0 = b[15:0];
+        b1 = b[31:16];
+        dot_i16 = (a0 * b0) + (a1 * b1);
+    end
+endfunction
+
+function signed [31:0] dot_i8;
+    input [31:0] a;
+    input [31:0] b;
+    reg signed [7:0] a0;
+    reg signed [7:0] a1;
+    reg signed [7:0] a2;
+    reg signed [7:0] a3;
+    reg signed [7:0] b0;
+    reg signed [7:0] b1;
+    reg signed [7:0] b2;
+    reg signed [7:0] b3;
+    begin
+        a0 = a[7:0];
+        a1 = a[15:8];
+        a2 = a[23:16];
+        a3 = a[31:24];
+        b0 = b[7:0];
+        b1 = b[15:8];
+        b2 = b[23:16];
+        b3 = b[31:24];
+        dot_i8 = (a0 * b0) + (a1 * b1) + (a2 * b2) + (a3 * b3);
+    end
+endfunction
+
+always @(*) begin
+    MemRead = 1'b0;
+    MemWrite_out = 4'b0000;
+    ALUResult = 32'd0;
+    WriteData_out = 32'd0;
+
+    scalar_reg_write = 1'b0;
+    scalar_rd = rd;
+    scalar_wd = 32'd0;
+    next_pc = PC + 32'd4;
+    branch_taken = 1'b0;
+
+    if (mat_state == MAT_LOAD) begin
+        MemRead = 1'b1;
+        ALUResult = mat_addr;
+    end else if (mat_state == MAT_STORE) begin
+        MemWrite_out = 4'b1111;
+        ALUResult = mat_addr;
+        WriteData_out = mrf[mat_flat_index];
+    end else if (!is_matrix_instr) begin
+        case (opcode)
+            OPCODE_LUI: begin
+                scalar_reg_write = 1'b1;
+                scalar_wd = imm_u;
+            end
+
+            OPCODE_AUIPC: begin
+                scalar_reg_write = 1'b1;
+                scalar_wd = PC + imm_u;
+            end
+
+            OPCODE_JAL: begin
+                scalar_reg_write = 1'b1;
+                scalar_wd = PC + 32'd4;
+                next_pc = PC + imm_j;
+            end
+
+            OPCODE_JALR: begin
+                scalar_reg_write = 1'b1;
+                scalar_wd = PC + 32'd4;
+                next_pc = (rs1_data + imm_i) & 32'hFFFFFFFE;
+            end
+
+            OPCODE_BRANCH: begin
+                case (funct3)
+                    3'b000: branch_taken = (rs1_data == rs2_data);
+                    3'b001: branch_taken = (rs1_data != rs2_data);
+                    3'b100: branch_taken = ($signed(rs1_data) < $signed(rs2_data));
+                    3'b101: branch_taken = ($signed(rs1_data) >= $signed(rs2_data));
+                    3'b110: branch_taken = (rs1_data < rs2_data);
+                    3'b111: branch_taken = (rs1_data >= rs2_data);
+                    default: branch_taken = 1'b0;
+                endcase
+
+                if (branch_taken)
+                    next_pc = PC + imm_b;
+            end
+
+            OPCODE_LOAD: begin
+                if (funct3 == 3'b010) begin
+                    MemRead = 1'b1;
+                    ALUResult = rs1_data + imm_i;
+                    scalar_reg_write = 1'b1;
+                    scalar_wd = ReadData_in;
+                end
+            end
+
+            OPCODE_STORE: begin
+                if (funct3 == 3'b010) begin
+                    MemWrite_out = 4'b1111;
+                    ALUResult = rs1_data + imm_s;
+                    WriteData_out = rs2_data;
+                end
+            end
+
+            OPCODE_OP_IMM: begin
+                scalar_reg_write = 1'b1;
+                case (funct3)
+                    3'b000: scalar_wd = rs1_data + imm_i;
+                    3'b010: scalar_wd = ($signed(rs1_data) < $signed(imm_i)) ? 32'd1 : 32'd0;
+                    3'b011: scalar_wd = (rs1_data < imm_i) ? 32'd1 : 32'd0;
+                    3'b100: scalar_wd = rs1_data ^ imm_i;
+                    3'b110: scalar_wd = rs1_data | imm_i;
+                    3'b111: scalar_wd = rs1_data & imm_i;
+                    3'b001: scalar_wd = rs1_data << Instr[24:20];
+                    3'b101: begin
+                        if (Instr[30])
+                            scalar_wd = $signed(rs1_data) >>> Instr[24:20];
+                        else
+                            scalar_wd = rs1_data >> Instr[24:20];
+                    end
+                    default: scalar_wd = 32'd0;
+                endcase
+            end
+
+            OPCODE_OP: begin
+                scalar_reg_write = 1'b1;
+                case (funct3)
+                    3'b000: scalar_wd = funct7[5] ? (rs1_data - rs2_data) : (rs1_data + rs2_data);
+                    3'b001: scalar_wd = rs1_data << rs2_data[4:0];
+                    3'b010: scalar_wd = ($signed(rs1_data) < $signed(rs2_data)) ? 32'd1 : 32'd0;
+                    3'b011: scalar_wd = (rs1_data < rs2_data) ? 32'd1 : 32'd0;
+                    3'b100: scalar_wd = rs1_data ^ rs2_data;
+                    3'b101: begin
+                        if (funct7[5])
+                            scalar_wd = $signed(rs1_data) >>> rs2_data[4:0];
+                        else
+                            scalar_wd = rs1_data >> rs2_data[4:0];
+                    end
+                    3'b110: scalar_wd = rs1_data | rs2_data;
+                    3'b111: scalar_wd = rs1_data & rs2_data;
+                    default: scalar_wd = 32'd0;
+                endcase
+            end
+
+            default: begin
+                scalar_reg_write = 1'b0;
+            end
+        endcase
+    end
+end
+
+always @(posedge CLK or posedge RESET) begin
+    if (RESET) begin
+        PC <= PC_INIT;
+        mat_state <= MAT_IDLE;
+        mat_reg_id <= 3'd0;
+        mat_base <= 32'd0;
+        mat_stride <= 32'd0;
+        mat_index <= 4'd0;
+
+        for (e = 0; e < 32; e = e + 1)
+            regs[e] <= 32'd0;
+
+        for (e = 0; e < 128; e = e + 1)
+            mrf[e] <= 32'd0;
+
+        regs[2] <= STACK_INIT;
+    end else begin
+        if (mat_state == MAT_LOAD) begin
+            mrf[mat_flat_index] <= ReadData_in;
+
+            if (mat_index == 4'd15) begin
+                mat_state <= MAT_IDLE;
+                PC <= PC + 32'd4;
+            end else begin
+                mat_index <= mat_index + 4'd1;
+            end
+        end else if (mat_state == MAT_STORE) begin
+            if (mat_index == 4'd15) begin
+                mat_state <= MAT_IDLE;
+                PC <= PC + 32'd4;
+            end else begin
+                mat_index <= mat_index + 4'd1;
+            end
+        end else if (is_matrix_instr) begin
+            if ((matrix_major == 5'b11111) && (Instr[26:25] == 2'b00) && (matrix_low == 2'b00) && (rs1 == 5'd0) && (rs2 == 5'd0)) begin
+                for (e = 0; e < 16; e = e + 1)
+                    mrf[(matrix_reg << 4) + e] <= 32'd0;
+                PC <= PC + 32'd4;
+            end else if ((matrix_major == 5'b00000) && (Instr[26:25] == 2'b00) && (matrix_low == 2'b10)) begin
+                mat_state <= MAT_LOAD;
+                mat_reg_id <= matrix_reg;
+                mat_base <= rs1_data;
+                mat_stride <= rs2_data;
+                mat_index <= 4'd0;
+            end else if ((matrix_major == 5'b00001) && (Instr[26:25] == 2'b10) && (matrix_low == 2'b10)) begin
+                mat_state <= MAT_STORE;
+                mat_reg_id <= matrix_reg;
+                mat_base <= rs1_data;
+                mat_stride <= rs2_data;
+                mat_index <= 4'd0;
+            end else if ((matrix_major == 5'b11110) && (Instr[26:25] == 2'b00) && (matrix_low == 2'b10)) begin
+                for (i = 0; i < 4; i = i + 1) begin
+                    for (j = 0; j < 4; j = j + 1) begin
+                        mat_acc = mrf[(Instr[17:15] << 4) + (i * 4 + j)];
+                        for (k = 0; k < 4; k = k + 1) begin
+                            mat_word_a = mrf[(Instr[20:18] << 4) + (i * 4 + k)];
+                            mat_word_b = mrf[(Instr[23:21] << 4) + (j * 4 + k)];
+                            mat_acc = mat_acc + dot_i32(mat_word_a, mat_word_b);
+                        end
+                        mrf[(Instr[17:15] << 4) + (i * 4 + j)] <= mat_acc;
+                    end
+                end
+                PC <= PC + 32'd4;
+            end else if ((matrix_major == 5'b11100) && (Instr[26:25] == 2'b00) && (matrix_low == 2'b01)) begin
+                for (i = 0; i < 4; i = i + 1) begin
+                    for (j = 0; j < 4; j = j + 1) begin
+                        mat_acc = mrf[(Instr[17:15] << 4) + (i * 4 + j)];
+                        for (k = 0; k < 4; k = k + 1) begin
+                            mat_word_a = mrf[(Instr[20:18] << 4) + (i * 4 + k)];
+                            mat_word_b = mrf[(Instr[23:21] << 4) + (j * 4 + k)];
+                            mat_acc = mat_acc + dot_i16(mat_word_a, mat_word_b);
+                        end
+                        mrf[(Instr[17:15] << 4) + (i * 4 + j)] <= mat_acc;
+                    end
+                end
+                PC <= PC + 32'd4;
+            end else if ((matrix_major == 5'b00010) && (Instr[26:25] == 2'b00) && (matrix_low == 2'b00)) begin
+                for (i = 0; i < 4; i = i + 1) begin
+                    for (j = 0; j < 4; j = j + 1) begin
+                        mat_acc = mrf[(Instr[17:15] << 4) + (i * 4 + j)];
+                        for (k = 0; k < 4; k = k + 1) begin
+                            mat_word_a = mrf[(Instr[20:18] << 4) + (i * 4 + k)];
+                            mat_word_b = mrf[(Instr[23:21] << 4) + (j * 4 + k)];
+                            mat_acc = mat_acc + dot_i8(mat_word_a, mat_word_b);
+                        end
+                        mrf[(Instr[17:15] << 4) + (i * 4 + j)] <= mat_acc;
+                    end
+                end
+                PC <= PC + 32'd4;
+            end else begin
+                PC <= PC + 32'd4;
+            end
+        end else begin
+            PC <= next_pc;
+
+            if (scalar_reg_write && (scalar_rd != 5'd0))
+                regs[scalar_rd] <= scalar_wd;
+        end
+
+        regs[0] <= 32'd0;
+    end
+end
+
+endmodule

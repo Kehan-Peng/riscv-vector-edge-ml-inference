@@ -1,0 +1,17 @@
+# Merge this fragment into qemu/target/riscv/insn32.decode.
+# The exact decode syntax can vary slightly between QEMU versions.
+# Adjust field helper names to match the target QEMU tree.
+
+# CUSTOM-0 packed-vector instructions
+vadd8      ....... ..... ..... 000 ..... 0001011
+vabsdiff8  ....... ..... ..... 000 ..... 0001011
+vcmpgt8    ....... ..... ..... 000 ..... 0001011
+vdot3r     ....... ..... ..... 000 ..... 0001011
+vdot3f     ....... ..... ..... 000 ..... 0001011
+
+# Suggested funct7 mapping
+# vadd8     funct7 = 0000000
+# vabsdiff8 funct7 = 0000001
+# vcmpgt8   funct7 = 0000010
+# vdot3r    funct7 = 0000011
+# vdot3f    funct7 = 0000100

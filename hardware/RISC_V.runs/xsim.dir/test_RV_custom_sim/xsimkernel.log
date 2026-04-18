@@ -1,0 +1,7 @@
+Running: xsim.dir/test_RV_custom_sim/xsimk.exe -runall -simmode gui -wdb test_RV_custom_sim.wdb -simrunnum 0 -socket 50882
+Design successfully loaded
+Design Loading Memory Usage: 10536 KB (Peak: 10536 KB)
+Design Loading CPU Usage: 31 ms
+Simulation completed
+Simulation Memory Usage: 10844 KB (Peak: 10844 KB)
+Simulation CPU Usage: 31 ms

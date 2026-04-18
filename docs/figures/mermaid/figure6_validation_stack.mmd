@@ -1,0 +1,16 @@
+flowchart LR
+    SPEC["ISA specification + wrappers"]
+    CREF["C golden reference model"]
+    RTL["RTL simulation<br/>RV.v + testbench"]
+    QEMU["Patched QEMU 6.2.0<br/>bare-metal execution"]
+    DEMO["Tiny edge-ML demo / runtime tests"]
+    CONSIST["Cross-layer semantic consistency claim"]
+
+    SPEC --> CREF
+    SPEC --> RTL
+    SPEC --> QEMU
+    DEMO --> CREF
+    DEMO --> QEMU
+    CREF --> CONSIST
+    RTL --> CONSIST
+    QEMU --> CONSIST

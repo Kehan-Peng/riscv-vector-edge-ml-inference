@@ -1,0 +1,20 @@
+stateDiagram-v2
+    [*] --> IDLE
+
+    IDLE --> MAT_LOAD : decode mld.w(md, base, stride)
+    MAT_LOAD --> IDLE : 16 cycles, 1 x 32-bit word / cycle
+
+    IDLE --> IDLE : decode mmasa.w(md, ms1, ms2)\n1 issue cycle + architectural write-back
+
+    IDLE --> MAT_STORE : decode mst.w(ms, base, stride)
+    MAT_STORE --> IDLE : 16 cycles, 1 x 32-bit word / cycle
+
+    note right of MAT_LOAD
+      Matrix tile ingress
+      16 words copied from memory to MRF
+    end note
+
+    note right of MAT_STORE
+      Matrix tile egress
+      16 words copied from MRF to memory
+    end note

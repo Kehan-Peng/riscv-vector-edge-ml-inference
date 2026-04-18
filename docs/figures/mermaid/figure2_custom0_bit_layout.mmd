@@ -1,0 +1,21 @@
+flowchart LR
+    subgraph ENC["CUSTOM-0 packed-vector encoding (R-type, bits 31:0)"]
+        F7["[31:25] funct7<br/>operation select"]
+        RS2["[24:20] rs2<br/>source B"]
+        RS1["[19:15] rs1<br/>source A"]
+        F3["[14:12] funct3<br/>000"]
+        RD["[11:7] rd<br/>destination"]
+        OPC["[6:0] opcode<br/>0x0B / CUSTOM-0"]
+
+        F7 --> RS2 --> RS1 --> F3 --> RD --> OPC
+    end
+
+    subgraph OPS["Implemented funct7 values"]
+        O0["0000000 : vadd8"]
+        O1["0000001 : vabsdiff8"]
+        O2["0000010 : vcmpgt8"]
+        O3["0000011 : vdot3r"]
+        O4["0000100 : vdot3f"]
+    end
+
+    ENC -. selects .-> OPS
