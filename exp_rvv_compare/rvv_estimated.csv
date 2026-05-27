@@ -1,0 +1,6 @@
+Kernel,RVVInstrs,CustomInstrs,Ratio,Source
+vadd8,448,1024,0.438,Analytic fallback; replace with Spike log-commits
+vabsdiff8,640,1024,0.625,Analytic fallback; replace with Spike log-commits
+vcmpgt8,512,1024,0.500,Analytic fallback; replace with Spike log-commits
+dot3,9,1,9.000,Analytic fallback for one dot3; replace with Spike log-commits
+matmul4x4,80,5,16.000,Analytic fallback for one 4x4 tile; replace with Spike log-commits

@@ -1,0 +1,2 @@
+error: unable to create target: 'No available targets are compatible with triple "riscv64-unknown-unknown-elf"'
+1 error generated.

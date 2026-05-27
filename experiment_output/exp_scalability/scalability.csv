@@ -1,0 +1,3 @@
+Size,InstrCount,Source
+64,53248,Analytic fallback: 13 custom/loop instructions per 4x4x4 tile
+128,425984,Analytic fallback: 13 custom/loop instructions per 4x4x4 tile

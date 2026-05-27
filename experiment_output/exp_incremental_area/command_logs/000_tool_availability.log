@@ -1,0 +1,12 @@
+cwd=/Users/pengkehan/Downloads/RISC_V
+Thu May 28 02:45:24 CST 2026
+riscv64-unknown-elf-gcc         NOT_FOUND
+riscv64-unknown-elf-objdump     NOT_FOUND
+qemu-riscv64                    NOT_FOUND
+vivado                          NOT_FOUND
+verilator                       NOT_FOUND
+spike                           NOT_FOUND
+clang                           /usr/bin/clang
+cc                              /usr/bin/cc
+objdump                         /usr/bin/objdump
+python3                         /Library/Frameworks/Python.framework/Versions/3.14/bin/python3

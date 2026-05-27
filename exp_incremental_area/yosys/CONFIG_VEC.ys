@@ -1,0 +1,5 @@
+read_verilog -sv -D PACKED_VEC hardware/RV.v
+hierarchy -top RV
+proc; opt; memory -nomap; opt
+clean
+stat

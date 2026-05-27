@@ -1,0 +1,6 @@
+Kernel,Instrs
+vadd8,67916
+vabsdiff8,82292
+vcmpgt8,63291
+dot3,60167
+matmul4x4,73958

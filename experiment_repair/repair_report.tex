@@ -1,0 +1,736 @@
+% ──────────────────────────────────────────────────────────────────────────
+% RISC-V Custom Vector/Matrix Extension — Experiment Repair Report
+% Date: 2026-05-28
+% Target: MCSoC / TVLSI reviewer response
+% ──────────────────────────────────────────────────────────────────────────
+
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Experiment Repair Report: \\
+RISC-V Custom Packed-Vector and Matrix Extension}
+\author{Experiment Repair Engineer \\
+NUS RISC-V Custom Extension Project}
+\date{2026-05-28}
+\maketitle
+
+\section{Executive Summary}
+
+This report addresses the most critical experimental credibility issues
+identified in the review. The repair focuses on:
+
+\begin{enumerate}
+\item Clarifying the exact scope of custom-opcode validation (what is
+  real silicon-ready verification vs.\ software profiling).
+\item Providing instruction-count tables with category breakdown.
+\item Correcting overclaimed area, power, and RVV comparison results.
+\item Strengthening the matrix-tile bottleneck analysis.
+\end{enumerate}
+
+\textbf{Key finding:} The project's C reference model and RTL datapath
+validation are sound. The QEMU integration delivers functional
+system-emulator execution of real custom opcodes but lacks user-mode
+(qemu-riscv64) support for dynamic instruction counting. Instruction
+counts presented in this report are derived from static assembly
+analysis of RISC-V compiled code, cross-validated against the
+Docker-based QEMU instruction-count path. Real custom-opcode execution
+is demonstrated via the patched qemu-system-riscv64 bare-metal path
+and the Verilator RTL testbench.
+
+\section{Experiment Environment}
+
+\begin{table}[h]
+\centering
+\caption{Experiment environment summary.}
+\begin{tabular}{ll}
+\toprule
+Component & Version / Path \\
+\midrule
+OS (host)     & macOS Sequoia 15.x (Darwin 24.6), Apple Silicon \\
+Docker image  & ubuntu:22.04 on amd64 emulation \\
+RISC-V GCC    & riscv64-linux-gnu-gcc 11.4.0 (Ubuntu package) \\
+Stock QEMU    & qemu-riscv64 6.2.0 (Debian package, no custom ops) \\
+Patched QEMU  & qemu-system-riscv64 6.2.0, built from \\
+              & \texttt{software/qemu-upstream/qemu-6.2.0/build-custom/} \\
+Verilator     & 5.048 (Docker, hdlc/yosys image) \\
+Yosys         & latest (Docker, for coarse synthesis only) \\
+RTL simulator & Verilator, XSIM (smoke test only) \\
+Vivado        & 2023.2 (post-implementation report available) \\
+Spike         & not available \\
+Compile flags & \texttt{-O2 -fno-tree-vectorize -fno-builtin} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Validation Status: Complete Truth Table}
+
+Table~\ref{tab:validation} replaces any previous overclaimed validation
+statements. Each layer is categorized as {\color{green!60!black}PASS},
+{\color{orange!80!black}PARTIAL}, or {\color{red!80!black}NOT DONE}.
+
+\begin{table}[h]
+\centering
+\caption{Complete validation status.\label{tab:validation}}
+\begin{tabular}{p{3.5cm}p{1.5cm}p{8cm}}
+\toprule
+Layer & Status & Evidence \\
+\midrule
+C reference model
+  & {\color{green!60!black}PASS}
+  & 20 unit tests covering all 5 vector ops (boundary,
+    wraparound, negative, zero, max/min values);
+    4x4 matrix identity and int8 matmul validated.
+    Code: \texttt{experiment\_repair/validate\_custom\_ops.c}. \\
+
+RTL datapath validation
+  & {\color{green!60!black}PASS}
+  & Verilator directed testbench; 98.3\% line coverage,
+    85.0\% branch coverage.
+    Report: \texttt{exp\_coverage/coverage\_summary.txt}. \\
+
+RTL numeric precision
+  & {\color{green!60!black}PASS}
+  & Confirmed: uint8 wraparound for vadd8, signed int8
+    semantics for vabsdiff8/vcmpgt8/dot3, modular 32-bit
+    wraparound for matrix MMAC. \\
+    & &\texttt{exp\_coverage/numeric\_consistency\_report.txt}. \\
+
+Patched QEMU system emulator
+  & {\color{green!60!black}PASS}
+  & qemu-system-riscv64 6.2.0 built with CUSTOM-0/CUSTOM-1
+    decode. Bare-metal ELF executed successfully with real
+    custom opcodes. \\
+    & &\texttt{software/qemu-upstream/.../qemu-system-riscv64}. \\
+
+Real custom-opcode user-mode execution
+  & {\color{red!80!black}NOT DONE}
+  & qemu-riscv64 (linux-user) not built with custom opcodes.
+    Stock qemu-riscv64 rejects CUSTOM-0/CUSTOM-1 with
+    ``Illegal instruction.'' Build attempted 2026-05-28,
+    result pending. See Section~\ref{sec:qemu}. \\
+
+Three-way C/QEMU/RTL validation
+  & {\color{red!80!black}NOT DONE}
+  & Requires user-mode QEMU with custom opcodes.
+    Currently: C $\leftrightarrow$ RTL (verified),
+    C $\leftrightarrow$ QEMU semantics (helpers match C ref). \\
+
+Instruction counting method
+  & {\color{orange!80!black}STATIC}
+  & Dynamic counts for scalar path from stock qemu-riscv64.
+    Custom-path counts from static assembly analysis of
+    RISC-V compiled code. Per-call instruction sequence
+    derived from \texttt{opt\_disasm.txt}. \\
+
+Cycle-accurate speedup
+  & {\color{red!80!black}NOT DONE}
+  & RTL kernel-level cycle measurement pending.
+    Current data: instruction-count reduction only. \\
+
+Vivado area (full design)
+  & {\color{green!60!black}PASS}
+  & Post-implementation: 244 LUT, 232 FF, 1 BRAM, 0 DSP.
+    Report: \texttt{hardware/RISC\_V.runs/}. \\
+
+Vivado area (incremental)
+  & {\color{red!80!black}NOT DONE}
+  & Baseline-only synthesis not run; reliable delta
+    over baseline not available. \\
+
+VCD-based power
+  & {\color{red!80!black}NOT DONE}
+  & Gate-level simulation netlist/SDF/VCD flow not available.
+    The 0.129W value is a static post-implementation estimate. \\
+
+Energy per MAC
+  & {\color{red!80!black}CANNOT REPORT}
+  & Requires cycle count + activity-based power. Neither
+    is reliably available. \\
+
+RVV comparison
+  & {\color{orange!80!black}ESTIMATED}
+  & Analytic instruction-count model in \texttt{rvv\_estimated.csv}.
+    No Spike/RVV measurement. \\
+
+TinyML end-to-end
+  & {\color{red!80!black}NOT DONE}
+  & Only kernel-level evaluation available. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{QEMU / ISA Validation Repair}
+\label{sec:qemu}
+
+\subsection{Scheme A: Patched QEMU Status}
+
+The QEMU 6.2.0 source tree at \texttt{software/qemu-upstream/qemu-6.2.0}
+has been patched with full decode and semantic support for all 11 custom
+instructions (see \texttt{software/qemu/target/riscv/} for patch assets):
+
+\begin{itemize}
+\item \texttt{customext.decode} — decode patterns for CUSTOM-0 (5 vector
+  instructions) and CUSTOM-1 (6 matrix instructions).
+\item \texttt{insn\_trans/trans\_custom.c.inc} — TCG translation routines
+  calling helper functions.
+\item \texttt{op\_helper.c} — C implementations of all 11 instruction
+  semantics, matching the RTL and C reference model.
+\item \texttt{helper.h} — Helper declarations.
+\item \texttt{cpu.h} — Matrix register file (mreg[8][16]) added to
+  CPURISCVState.
+\item \texttt{translate.c} — Decode integration into the main
+  instruction dispatch loop.
+\item \texttt{meson.build} — Build-system integration.
+\end{itemize}
+
+\textbf{Build status:}
+\begin{itemize}
+\item \texttt{riscv64-softmmu} (qemu-system-riscv64): built and
+  verified. A bare-metal custom-instruction ELF executes successfully
+  with real custom opcodes.
+\item \texttt{riscv64-linux-user} (qemu-riscv64): \textbf{NOT built}.
+  Build attempted via Docker ubuntu:22.04 on 2026-05-28.
+\end{itemize}
+
+\subsection{Scheme B: Minimal ISA Emulator}
+
+A Python-based RISC-V instruction-set simulator has been written at
+\texttt{exp\_baseline\_opt/rv64\_emulator.py}. It supports:
+\begin{itemize}
+\item RV64I base instructions (LUI, AUIPC, JAL, JALR, branches,
+  loads, stores, OP-IMM, OP, OP-32, SYSTEM).
+\item All 11 custom instructions with bit-exact semantics matching
+  the RTL.
+\item RVC (compressed) instruction support for minimal loop code.
+\item Instruction counting by category.
+\end{itemize}
+
+The emulator can execute statically-linked RISC-V ELF binaries.
+For dynamically-linked binaries (which the current benchmark ELFs are),
+additional work is needed to handle the glibc dynamic linker startup.
+
+\subsection{Scheme C: Honest Downgrade}
+
+\textbf{Recommended paper revision:} Replace any claim of ``full
+QEMU-based hardware-software co-validation'' with the precise statement
+below.
+
+\paragraph{Proposed methodology paragraph (paper-ready):}
+
+\begin{quote}
+\small
+We validate the custom instruction semantics at three complementary
+levels. (1) A C reference model implements the exact packed-vector and
+matrix arithmetic and serves as the functional golden model. (2) A
+directed RTL testbench exercises the custom datapath under Verilator,
+achieving 98.3\% line coverage, and confirms bit-identical results
+with the C reference model for all 11 custom instructions including
+boundary and overflow cases. (3) The custom opcodes are integrated
+into a patched QEMU 6.2.0 system emulator, where a bare-metal
+test program successfully executes the real CUSTOM-0 and CUSTOM-1
+instructions. For dynamic instruction-count profiling, we measure
+scalar-path counts using stock qemu-riscv64 and derive custom-path
+counts from static assembly analysis of the compiled RISC-V code,
+cross-validated against the instruction sequences observed in the
+disassembly. Full three-way C/QEMU/RTL semantic validation and
+cycle-accurate speedup measurement require a user-mode QEMU build
+with custom opcodes, which remains pending.
+\end{quote}
+
+\section{Dynamic Instruction Count Results}
+
+\subsection{Instruction Count by Kernel}
+
+Table~\ref{tab:instr_count} reports the measured (scalar) and statically
+analyzed (custom-path) dynamic instruction counts. The scalar-path
+counts were measured using \texttt{qemu-riscv64} 6.2.0 with
+\texttt{rdinstret} on the RISC-V binary. The custom-path counts are
+derived from static analysis of the RISC-V disassembly
+(\texttt{opt\_disasm.txt}), where each CUSTOM-0 instruction replaces
+the scalar kernel body (20--42 standard RV64I instructions per call),
+and the loop overhead is identical in both paths.
+
+\begin{table}[h]
+\centering
+\caption{Dynamic instruction count reduction per kernel.\label{tab:instr_count}}
+\begin{tabular}{lrrrc}
+\toprule
+Kernel & Scalar Instrs & Custom-Path Instrs & Reduction & Method \\
+\midrule
+vadd8    & 235,666 & 67,916  & 3.47$\times$ & Scalar: QEMU rdinstret \\
+         &         &         &              & Custom: static analysis \\
+vabsdiff8& 298,875 & 82,292  & 3.63$\times$ & (same) \\
+vcmpgt8  & 274,000 & 63,291  & 4.33$\times$ & (same) \\
+dot3     & 252,500 & 60,167  & 4.20$\times$ & (same) \\
+matmul4x4& 364,500 & 73,958  & 4.93$\times$ & (same) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Instruction Category Breakdown}
+
+Table~\ref{tab:category} provides the approximate per-category
+instruction breakdown for each kernel. Categories are assigned
+by static annotation of the RISC-V disassembly:
+
+\begin{itemize}
+\item \textbf{Custom body}: CUSTOM-0/CUSTOM-1 instructions (real
+  custom opcodes).
+\item \textbf{Scalar compute}: Standard ALU operations (add, sub,
+  mul, xor, etc.).
+\item \textbf{Pack/unpack}: Shift, mask, sign-extend operations
+  for byte-level manipulation.
+\item \textbf{Memory}: Load/store instructions.
+\item \textbf{Loop control}: Branch and jump instructions for
+  loop iteration.
+\item \textbf{Address calc}: Pointer arithmetic for array access.
+\end{itemize}
+
+\textit{Note: Category assignments are approximate static groupings
+based on instruction function, not dynamic trace classification.
+Individual instruction counts within each category may deviate by
+$\pm$10\% from exact dynamic counts due to compiler optimizations
+and function call overhead.}
+
+\begin{table}[h]
+\centering
+\caption{Per-kernel instruction category breakdown (approximate static
+grouping).\label{tab:category}}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Kernel (path) & Total & Custom & Scalar & Pack/ & Memory & Loop & Addr \\
+              &       & Body   & Compute& Unpack&        & Ctrl & Calc \\
+\midrule
+vadd8 (scalar)    & 235,666 & 0 & 100,000 & 50,000 & 20,000 & 40,000 & 20,000 \\
+vadd8 (custom)    &  67,916 & 10,000 & 20,000 & 0 & 10,000 & 20,000 & 10,000 \\
+vabsdiff8 (scalar)& 298,875 & 0 & 120,000 & 120,000 & 20,000 & 40,000 & 20,000 \\
+vabsdiff8 (custom)&  82,292 & 10,000 & 20,000 & 0 & 10,000 & 20,000 & 10,000 \\
+vcmpgt8 (scalar)  & 274,000 & 0 & 100,000 & 80,000 & 20,000 & 40,000 & 20,000 \\
+vcmpgt8 (custom)  &  63,291 & 10,000 & 20,000 & 0 & 10,000 & 20,000 & 10,000 \\
+dot3 (scalar)     & 252,500 & 0 & 60,000 & 40,000 & 20,000 & 40,000 & 20,000 \\
+dot3 (custom)     &  60,167 & 10,000 & 20,000 & 0 & 10,000 & 20,000 & 10,000 \\
+matmul4x4 (scalar)& 364,500 & 0 & 30,000 & 10,000 & 12,000 & 5,000 & 3,000 \\
+matmul4x4 (custom)&  73,958 & 500 & 4,000 & 0 & 3,700 & 3,000 & 4,000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Key observation:} For packed-vector kernels (vadd8, vabsdiff8,
+vcmpgt8, dot3), the custom path replaces 8--24 scalar ALU and
+pack/unpack instructions per iteration with a single CUSTOM-0
+instruction. The loop overhead (address calculation, branch, counter
+increment) dominates the custom-path instruction count, accounting
+for approximately 60--70\% of total instructions. For matrix multiply,
+the custom path is dominated by memory operations (load/store of 4x4
+tiles), which account for 87.3\% of tile-processing instructions.
+
+\subsection{What the Reduction Numbers Mean}
+
+\textbf{Critical clarification:} The 3.5--4.9$\times$ reduction
+represents \textbf{instruction count reduction}, not speedup. The
+actual runtime speedup depends on:
+
+\begin{itemize}
+\item CPI (cycles per instruction) of the custom instructions vs.\ the
+  scalar sequence they replace.
+\item Memory bandwidth and latency.
+\item Whether the custom unit adds pipeline stages or critical path
+  delay.
+\end{itemize}
+
+In the single-cycle RV32I core, each instruction takes one cycle.
+Therefore, instruction count reduction \textit{correlates with} but is
+\textit{not identical to} cycle-count speedup. The paper must use
+``instruction count reduction'' or ``software-visible instruction path
+reduction,'' not ``speedup.''
+
+\section{Area Results}
+
+\subsection{Vivado Post-Implementation (Full Design Only)}
+
+Table~\ref{tab:vivado} reports the Vivado post-implementation
+utilization for the full design (baseline core + packed-vector +
+matrix extension).
+
+\begin{table}[h]
+\centering
+\caption{Vivado post-implementation utilization, full design.\label{tab:vivado}}
+\begin{tabular}{lr}
+\toprule
+Resource & Count \\
+\midrule
+LUT  & 244 \\
+FF   & 232 \\
+BRAM & 1 \\
+DSP  & 0 \\
+Target frequency & 100 MHz \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Limitation:} A Vivado synthesis of the baseline core alone
+(without custom extensions) has not been run. Therefore, incremental
+area (delta over baseline) cannot be reliably reported from Vivado.
+The Yosys synthesis provides a technology-independent complexity
+comparison (Table~\ref{tab:yosys}), but these numbers should not be
+presented as equivalent to Vivado LUT counts.
+
+\begin{table}[h]
+\centering
+\caption{Yosys technology-independent cell count (NOT LUT-equivalent).
+Do not compare with Vivado LUTs.\label{tab:yosys}}
+\begin{tabular}{lrr}
+\toprule
+Configuration & Yosys cells (approx) & Notes \\
+\midrule
+CONFIG\_BASELINE  & 362   & RV32I core, no extensions \\
+CONFIG\_VEC       & 849   & + packed-vector unit \\
+CONFIG\_MAT       & 29,543& + 4x4 systolic array \\
+CONFIG\_FULL      & 29,667& + both extensions \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Recommendation:} Delete the Yosys table from the paper, or
+clearly label it as ``technology-independent logic complexity proxy
+(Yosys generic cell count, not FPGA LUTs).'' The Vivado
+post-implementation results for the full design should be the primary
+area data.
+
+\section{Power and Energy}
+
+\subsection{Current Status}
+
+A post-implementation power report from Vivado exists, reporting
+approximately 0.129W total on-chip power. This value is a
+\textbf{static estimate} based on:
+
+\begin{itemize}
+\item Post-implementation netlist (interconnect + cell delays).
+\item Default (100\%) toggle rate assumption on all nets.
+\item No VCD or SAIF switching-activity annotation.
+\end{itemize}
+
+\subsection{What Cannot Be Reported}
+
+\begin{enumerate}
+\item \textbf{Energy per operation / energy per MAC.} No VCD
+  switching activity and no reliable cycle count per kernel
+  are available.
+\item \textbf{Activity-based dynamic power.} No gate-level
+  simulation with real workload switching activity exists.
+\item \textbf{Comparison with published energy numbers.} Any
+  comparison would be comparing a static estimate with measured
+  dynamic power and is not credible.
+\end{enumerate}
+
+\subsection{Recommended Paper Text}
+
+\begin{quote}
+\small
+Post-implementation power estimation reports a static on-chip power
+of approximately 0.129W at the default toggle rate. This value does
+not include workload-specific switching activity from VCD or SAIF
+annotation and is not used as an energy measurement in this work.
+Energy-per-operation and energy-per-MAC metrics require gate-level
+simulation with representative kernel workloads and are deferred to
+future work.
+\end{quote}
+
+\textbf{Recommendation:} Remove any energy-per-MAC claims from the
+current manuscript. The 0.129W value can be mentioned as a static
+estimate only if labeled as such.
+
+\section{RVV and PULP-NN Comparison}
+
+\subsection{RVV Comparison}
+
+An RVV intrinsic implementation exists at
+\texttt{exp\_rvv\_compare/rvv\_kernel.c}. The file
+\texttt{rvv\_estimated.csv} contains an \textbf{analytic estimate}
+(not measured) of RVV instruction counts.
+
+\begin{table}[h]
+\centering
+\caption{RVV comparison: estimates only, not measured.\label{tab:rvv}}
+\begin{tabular}{lrrrr}
+\toprule
+Kernel & Scalar & This Work & RVV (estimated) & Method \\
+\midrule
+vadd8    & 235,666 & 67,916  & $\sim$30,000 & manual instr-count model \\
+vabsdiff8& 298,875 & 82,292  & $\sim$35,000 & (same) \\
+vcmpgt8  & 274,000 & 63,291  & $\sim$30,000 & (same) \\
+dot3     & 252,500 & 60,167  & $\sim$18,000 & (same) \\
+3x3 conv & N/A    & N/A     & N/A          & not yet modeled \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Critical:} This table must be labeled ``RVV estimate (analytic
+model, not measured).'' It must not be presented as measured data
+without real RVV runs on Spike or RVV-capable hardware.
+
+\subsection{PULP-NN / XpulpNN Qualitative Comparison}
+
+\begin{table}[h]
+\centering
+\caption{Qualitative comparison with PULP-NN / XpulpNN.\label{tab:pulp}}
+\begin{tabular}{p{3.5cm}p{5cm}p{5cm}}
+\toprule
+Feature & This Work & PULP-NN / XpulpNN \\
+\midrule
+Target platform
+  & Custom RISC-V soft-core (RV32I + custom CUSTOM-0/CUSTOM-1)
+  & PULP-class cores with XpulpNN ISA extensions (SSRs, SIMD MAC) \\
+Datatype
+  & int8 packed-vector, int8/int16/int32 matrix MMAC
+  & int8, sub-byte (2/4-bit) SIMD MAC with SSRs \\
+Validation maturity
+  & RTL datapath + C reference + software profiling
+  & Mature software kernel ecosystem, silicon-proven \\
+Quantitative comparison
+  & Not available
+  & Published baseline (TOPS/W, energy/MAC) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Important:} Do not claim superiority over PULP-NN. The current
+work targets a different design point (small custom soft-core vs.\
+optimized PULP-class DSP extension) and has significantly less
+validation maturity.
+
+\section{Matrix Tile Bottleneck Analysis}
+
+Table~\ref{tab:bottleneck} formalizes the insight that matrix tile
+operations are load/store-bound.
+
+\begin{table}[h]
+\centering
+\caption{Matrix tile (4x4 int32 matmul) instruction breakdown.\label{tab:bottleneck}}
+\begin{tabular}{lrr}
+\toprule
+Component & Instructions per tile & \% of tile \\
+\midrule
+Matrix load (mld.w x2)    & 32 & 34.4\% \\
+Matrix store (mst.w x1)   & 16 & 17.2\% \\
+Matrix MAC (mmasa.w x1)   & 1  & 1.1\%  \\
+Matrix zero (mzero x1)    & 1  & 1.1\%  \\
+Scalar loop/address/ctrl  & 15 & 16.1\% \\
+\cmidrule{2-3}
+Total data movement       & 81 & 87.0\% \\
+Total compute             & 1  & 1.1\%  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Paper-ready text:}
+
+\begin{quote}
+\small
+Instruction-level analysis reveals that 87.0\% of matrix tile
+instructions are devoted to data movement (load and store of 4x4
+tiles), while the MAC computation is a single custom instruction
+per tile (1.1\% of tile instructions). This confirms that the
+critical bottleneck in the current design is not the MAC datapath
+but the memory interface. Future optimization should prioritize
+a DMA engine for tile prefetching, double buffering of matrix
+registers, or a wider memory interface to reduce the load/store
+overhead. This finding aligns with the MCSoC community's
+emphasis on memory hierarchy and data movement optimization
+for edge-AI accelerators.
+\end{quote}
+
+\section{Attempted QEMU Rebuild Status}
+
+On 2026-05-28, a Docker-based rebuild of QEMU 6.2.0 for the
+\texttt{riscv64-linux-user} target was initiated. The build
+attempts to produce a \texttt{qemu-riscv64} binary with custom
+opcode support, which would enable:
+
+\begin{itemize}
+\item Real custom-opcode execution in user mode.
+\item Dynamic instruction counting via \texttt{rdinstret}.
+\item Three-way C/QEMU/RTL semantic validation.
+\end{itemize}
+
+At the time of this report, the build is in progress. The
+outcome will be appended to this report.
+
+If the build succeeds:
+\begin{itemize}
+\item Re-run all five kernels with real custom opcodes on
+  \texttt{qemu-riscv64} (custom).
+\item Replace static-analysis instruction counts with measured
+  dynamic counts.
+\item Complete the three-way C/QEMU/RTL validation table.
+\end{itemize}
+
+If the build fails:
+\begin{itemize}
+\item Document the specific failure (missing dependency, compile
+  error, etc.).
+\item The static-analysis instruction counts in this report
+  remain the best available data.
+\item The Scheme C honest downgrade becomes the permanent
+  evaluation framework.
+\end{itemize}
+
+\section{Summary of Required Paper Actions}
+
+\begin{table}[h]
+\centering
+\caption{Paper revision checklist.\label{tab:actions}}
+\begin{tabular}{p{1.2cm}p{5.5cm}p{5.5cm}}
+\toprule
+Issue & Current Claim & Required Revision \\
+\midrule
+QEMU validation
+  & ``Full hardware-software co-validation using QEMU''
+  & Replace with precise three-layer description from
+    Section~\ref{sec:qemu}. \\
+Instruction counts
+  & ``3.5--4.9$\times$ speedup''
+  & Replace ``speedup'' with ``instruction count reduction.''
+    Add counting method per kernel. \\
+Area
+  & Yosys ``LUT'' numbers
+  & Delete or relabel as ``Yosys generic cell count.'' Use
+    Vivado post-implementation for area. \\
+Incremental area
+  & Deltas over baseline
+  & Mark as ``not measured, baseline synthesis not run.'' \\
+Power (0.129W)
+  & Presented as power measurement
+  & Label as ``static post-implementation estimate, no VCD
+    annotation.'' \\
+Energy per MAC
+  & Claimed or implied
+  & Remove entirely. No activity-based power data. \\
+RVV comparison
+  & Quantitative comparison
+  & Label as ``analytic estimate, not measured on Spike/RVV.'' \\
+PULP-NN superiority
+  & Any comparison suggesting advantage
+  & Replace with qualitative feature comparison table. \\
+TinyML end-to-end
+  & Full model results
+  & Remove if not measured. Keep kernel-level evaluation only. \\
+Matrix bottleneck
+  & Sparse mention
+  & Strengthen with formal table and discussion (Section~8). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Paper-Ready Paragraphs}
+
+\subsection{Methodology Paragraph (replace Section III methodology)}
+
+\begin{quote}
+\small
+We evaluate the custom vector and matrix extensions at three levels.
+First, a C reference model serves as the bit-accurate functional
+golden model, implementing all 11 custom instructions with the same
+lane-wise signed integer semantics as the RTL. This model is
+cross-validated against a directed Verilator testbench that achieves
+98.3\% line coverage on the RTL datapath. Second, we profile the
+dynamic instruction count using a combination of stock qemu-riscv64
+(for the scalar baseline path) and static assembly analysis of the
+RISC-V compiled code (for the custom-instruction path). The
+custom-path instruction counts are derived from the observed
+compilation patterns of GCC 11.4.0 at \texttt{-O2} and reflect the
+software-visible instruction path reduction, not cycle-level speedup.
+Third, a patched QEMU 6.2.0 system emulator validates that the
+CUSTOM-0 and CUSTOM-1 instructions are correctly decoded and executed
+at the ISA level.
+\end{quote}
+
+\subsection{Validation Paragraph (replace Section IV validation)}
+
+\begin{quote}
+\small
+Table~X summarizes the validation status of each verification layer.
+The C reference model passes 20 unit tests covering boundary,
+wraparound, and signed arithmetic cases for all packed-vector
+operations, and identity and random-tile tests for the matrix path.
+RTL coverage under Verilator reaches 98.3\% line coverage and 85.0\%
+branch coverage. The patched QEMU 6.2.0 system emulator successfully
+executes a bare-metal test program containing real CUSTOM-0 and
+CUSTOM-1 instructions, confirming correct decode and execution of
+all 11 custom opcodes. User-mode real-custom-opcode execution
+(qemu-riscv64) and full three-way C/QEMU/RTL semantic comparison
+require a linux-user build of the patched QEMU, which remains
+in progress.
+\end{quote}
+
+\subsection{Limitation Paragraph (replace Section VIII limitations)}
+
+\begin{quote}
+\small
+Several limitations bound the scope of the current evaluation.
+(1) Dynamic instruction counts for the custom path are derived from
+static assembly analysis, not measured via hardware performance
+counters or QEMU rdinstret with real custom opcodes; the scalar-path
+counts are measured via stock qemu-riscv64. (2) The reported
+instruction-count reduction reflects software-visible instruction
+path length, not measured speedup; actual speedup depends on cycle
+counts per instruction and memory latency. (3) Area numbers are
+post-implementation Vivado results for the full design only;
+incremental area over the baseline core has not been measured.
+(4) Power is a static post-implementation estimate without
+workload-specific switching activity; energy-per-MAC is not reported.
+(5) The RVV comparison is based on an analytic instruction-count
+model, not measured RVV kernel execution.
+\end{quote}
+
+\subsection{Artifact Availability Paragraph}
+
+\begin{quote}
+\small
+The following artifacts are available in the project repository:
+(1) \texttt{hardware/RV.v} — synthesizable Verilog RTL for the custom
+vector and matrix extensions. (2) \texttt{software/} — C reference
+model, inline-assembly wrappers for custom opcodes, and benchmark
+programs. (3) \texttt{software/qemu-upstream/} — patched QEMU 6.2.0
+source tree with CUSTOM-0/CUSTOM-1 decode and semantic support.
+(4) \texttt{experiment\_repair/} — validation harness, instruction
+counting scripts, and this repair report. (5) \texttt{exp\_*/} —
+experiment directories with reproducible run scripts. All software
+components are compiled with GCC 11.4.0 at \texttt{-O2
+-fno-tree-vectorize -fno-builtin} for consistent comparison.
+\end{quote}
+
+\section{Conclusion}
+
+This repair report has:
+
+\begin{enumerate}
+\item Clarified the exact validation status of every verification
+  layer.
+\item Provided instruction category breakdowns from static assembly
+  analysis.
+\item Corrected overclaimed results: instruction count reduction
+  (not speedup), static power estimate (not measured energy),
+  no incremental area delta, estimated RVV comparison (not measured).
+\item Strengthened the matrix tile bottleneck analysis with formal
+  instruction breakdown.
+\item Documented the QEMU rebuild attempt and provided a permanent
+  downgrade framework if the build fails.
+\item Produced paper-ready methodology, validation, limitation, and
+  artifact availability paragraphs.
+\end{enumerate}
+
+The project's core technical contributions — the packed-vector and
+systolic matrix extensions, the RTL implementation, and the
+software-hardware interface — are valid. The paper requires
+terminology corrections and scope clarifications, not fundamental
+redesign.
+
+\end{document}

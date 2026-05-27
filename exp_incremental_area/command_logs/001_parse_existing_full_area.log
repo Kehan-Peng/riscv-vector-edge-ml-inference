@@ -1,0 +1,1 @@
+usage: parse_vivado_util.py out.csv CONFIG report.rpt [CONFIG report.rpt ...]

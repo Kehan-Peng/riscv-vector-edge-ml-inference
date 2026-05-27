@@ -1,0 +1,33 @@
+Numeric precision and consistency report
+
+Tool flow:
+- RTL simulator: Verilator 5.048 with --coverage.
+- RTL under test: hardware/RV.v with PACKED_VEC and MATRIX_EXT enabled.
+- Testbench: test/test_RV_directed_coverage.v.
+
+Result:
+- PASS: directed coverage and numeric wraparound consistency checks passed.
+
+Confirmed semantics:
+- vadd8 performs four independent uint8 modular additions, wrapping at 8 bits.
+- vabsdiff8 treats each byte as signed int8, computes absolute difference in a
+  9-bit temporary, and stores the low 8 bits.
+- vcmpgt8 treats each byte as signed int8 and writes 0xFF or 0x00 per lane.
+- dot3 uses signed int8 lanes and accumulates into a signed 32-bit result.
+- matrix int8/int16/int32 MMAC accumulates signed products into 32-bit words.
+- Overflow behavior is modular 32-bit wraparound; no saturation or rounding is
+  implemented by the current RTL.
+
+Boundary vectors covered:
+- packed byte wraparound: 0xFF + 0x01 -> 0x00 per lane.
+- signed compare boundaries: 0x80 (-128), 0x7F (127), 0xFF (-1), 0x00.
+- signed absdiff boundaries producing 0xFF low-byte results.
+- int32 accumulator overflow: 0x7fffffff + 1 -> 0x80000000.
+- int16 MAC boundary: 32767*2 + (-32768)*2 + 1 -> 0xffffffff.
+- int8 MAC boundary: -1 + 1 + 127 - 128 -> 0xffffffff.
+
+Scope note:
+- This report confirms the C-style reference arithmetic embedded in the
+  directed testbench against RTL outputs. Stock qemu-riscv64 cannot execute
+  the repository's custom opcodes, so three-way C/QEMU/RTL semantic comparison
+  remains blocked until the patched QEMU user-mode path is available.

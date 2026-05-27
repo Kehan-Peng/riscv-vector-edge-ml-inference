@@ -1,0 +1,21 @@
+Verilator coverage summary for hardware/RV.v
+Command log: experiment_output/command_logs/073_directed_coverage_matrix_run.log
+Testbench: test/test_RV_directed_coverage.v
+Functional result: PASS
+
+Line: 98.3% (118/120)
+Branch: 85.0% (34/40)
+Toggle: 65.6% (1517/2314)
+Expression: 73.7% (56/76)
+
+Directed coverage additions:
+- RV32I scalar decode: LUI, AUIPC, JAL, JALR, branch variants, LW/SW,
+  OP-IMM shifts/logical/compare, and OP shifts/logical/compare/add/sub.
+- Packed-vector custom decode including valid and invalid funct7 paths.
+- Matrix extension mzero, load, int32 MMAC, store, int16 MMAC, and invalid
+  matrix opcode fallback.
+- Numeric corner cases for signed byte compare, signed absdiff, signed dot3,
+  int8/int16/int32 matrix MAC, and 32-bit modular wraparound.
+
+Remaining uncovered branches are decode-default/error paths and alternate
+condition outcomes that are not required for the custom extension datapath.

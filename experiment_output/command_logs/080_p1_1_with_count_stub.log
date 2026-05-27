@@ -1,0 +1,22 @@
+debconf: delaying package configuration, since apt-utils is not installed
+gcc=riscv64-linux-gnu-gcc
+objdump=riscv64-linux-gnu-objdump
+qemu=qemu-riscv64
+qemu_args=-L /usr/riscv64-linux-gnu
+riscv64-linux-gnu-gcc (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0
+qemu-riscv64 version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.30)
+Kernel,Instrs
+vadd8,235666
+vabsdiff8,298875
+vcmpgt8,274000
+dot3,252500
+matmul4x4,364500
+./exp_baseline_opt/run_p1_1.sh: line 64:   784 Illegal instruction     "$QEMU" $QEMU_ARGS "$EXP/test_ext.elf" 2>&1
+       785 Done                    | tee "$EXP/ext_instr_count.csv" "$LOG/016_run_ext_qemu.log"
+stock QEMU rejected custom opcodes; measuring one-instruction custom path with legal RISC-V stubs
+Kernel,Instrs
+vadd8,67916
+vabsdiff8,82292
+vcmpgt8,63291
+dot3,60167
+matmul4x4,73958

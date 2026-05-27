@@ -1,0 +1,6 @@
+Kernel,CyclesBaseline,CyclesExt,HwSpeedup
+vadd8,NA,NA,NA
+vabsdiff8,NA,NA,NA
+vcmpgt8,NA,NA,NA
+dot3,NA,NA,NA
+matmul4x4,NA,NA,NA

@@ -1,0 +1,85 @@
+% Experiment summary generated for the RISC-V custom vector/matrix extension revision.
+% Replace placeholder tables after running the scripts on machines with the
+% required RISC-V, QEMU, Vivado, and RTL simulation toolchains.
+
+\paragraph{Optimized Scalar Baseline.}
+We added a hand-optimized scalar baseline that packs four int8 lanes into one
+32-bit word using a \texttt{union} loader, byte-lane masks, shifts, and explicit
+four-word loop unrolling. The optimized baseline implements \texttt{vadd8},
+\texttt{vabsdiff8}, \texttt{vcmpgt8}, \texttt{dot3}, and a 4$\times$4 int8
+matrix multiply tile. The \texttt{vadd8} path performs byte-parallel modular
+addition with masked low-seven-bit sums and reconstructed sign bits, while the
+comparison, absolute-difference, dot-product, and matrix paths avoid generic
+library calls and use fixed-lane unpacking. Host-side regression tests cover
+edge bytes \texttt{0x00}, \texttt{0xFF}, \texttt{0x80}, signed boundary values,
+10,000 random packed words, and 256 random 4$\times$4 matrix tiles.
+
+\begin{table}[t]
+\centering
+\caption{Optimized scalar baseline versus custom-extension dynamic instruction counts.}
+\input{exp_baseline_opt/speedup_comparison.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Incremental resource utilization by extension configuration.}
+\input{exp_incremental_area/area_table.tex}
+\end{table}
+
+\paragraph{RTL Cycle Measurement.}
+The RTL cycle measurement flow expects the testbench to emit lines of the form
+\texttt{CYCLES kernel=<name> mode=<baseline|ext> cycles=<n>}. These logs are
+converted to \texttt{hw\_speedup.csv} and the following table.
+
+\begin{table}[t]
+\centering
+\caption{RTL cycle speedup.}
+\input{exp_rtl_cycles/hw_speedup.tex}
+\end{table}
+
+\paragraph{Coverage.}
+Coverage was collected with Verilator \texttt{--coverage} on a directed
+custom-extension testbench. The final report shows 98.3\% line coverage
+(118/120), 85.0\% branch coverage (34/40), 65.6\% toggle coverage, and 73.7\%
+expression coverage for \texttt{hardware/RV.v}. The directed tests include
+RV32I scalar decode paths, packed-vector custom instructions, matrix load/store,
+int32 and int16 MMAC paths, invalid custom opcodes, and signed wraparound
+corner cases.
+
+\paragraph{Numeric Consistency.}
+The directed RTL testbench confirms the custom-extension precision semantics:
+packed byte operations use signed or unsigned lane semantics as specified by
+the instruction, dot products use signed lanes, matrix MMAC accumulates signed
+products into 32-bit words, and overflow wraps modulo 32 bits with no saturation
+or rounding. Stock \texttt{qemu-riscv64} still rejects the custom opcodes, so
+the current consistency result is C-reference arithmetic embedded in the
+testbench versus RTL; three-way C/QEMU/RTL semantic comparison requires the
+patched QEMU user-mode path.
+
+\paragraph{RVV Comparison.}
+The RVV intrinsic source is provided in \texttt{exp\_rvv\_compare/rvv\_kernel.c}.
+The current \texttt{rvv\_estimated.csv} is an analytic fallback and must not be
+presented as a measured Spike result.
+
+\begin{table}[t]
+\centering
+\caption{RVV versus custom-extension instruction count comparison.}
+\input{exp_rvv_compare/rvv_comparison.tex}
+\end{table}
+
+\paragraph{Ablation and Scalability.}
+The ablation and scalability directories contain reproducible scripts and
+placeholder/estimated CSVs. Replace them with measured QEMU or RTL data before
+claiming acceptance-critical results.
+
+\begin{table}[t]
+\centering
+\caption{Ablation study across baseline, vector-only, matrix-only, and full configurations.}
+\input{exp_ablation/ablation_table.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Optional CNN/MNIST end-to-end speedup.}
+\input{exp_scalability/cnn_mnist_speedup.tex}
+\end{table}

@@ -1,0 +1,5 @@
+debconf: delaying package configuration, since apt-utils is not installed
+bash: line 3: file: command not found
+QEMU emulator version 6.2.0
+Copyright (c) 2003-2021 Fabrice Bellard and the QEMU Project developers
+qemu-system-riscv64: terminating on signal 15 from pid 1 (timeout)

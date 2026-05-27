@@ -96,8 +96,16 @@ wire [31:0] imm_b = {{19{Instr[31]}}, Instr[31], Instr[7], Instr[30:25], Instr[1
 wire [31:0] imm_u = {Instr[31:12], 12'b0};
 wire [31:0] imm_j = {{11{Instr[31]}}, Instr[31], Instr[19:12], Instr[20], Instr[30:21], 1'b0};
 
+`ifdef PACKED_VEC
 wire is_vector_instr = (opcode == OPCODE_CUSTOM0) && (funct3 == 3'b000);
+`else
+wire is_vector_instr = 1'b0;
+`endif
+`ifdef MATRIX_EXT
 wire is_matrix_instr = (opcode == OPCODE_CUSTOM1) && (funct3 == 3'b000);
+`else
+wire is_matrix_instr = 1'b0;
+`endif
 wire [31:0] vec_result;
 
 wire [4:0] matrix_major = Instr[31:27];
@@ -115,13 +123,18 @@ wire [31:0] mat_addr = mat_base + (mat_row * mat_stride) + {28'd0, mat_col, 2'b0
 wire [6:0] mat_flat_index = {mat_reg_id, mat_index};
 wire [511:0] sa_out_flat;
 
+`ifdef PACKED_VEC
 PackedValueVectorUnit value_vector_unit (
     .op(funct7),
     .a(rs1_data),
     .b(rs2_data),
     .result(vec_result)
 );
+`else
+assign vec_result = 32'd0;
+`endif
 
+`ifdef MATRIX_EXT
 SystolicArray4x4Int systolic_array_unit (
     .mode(sa_mode),
     .mat_acc_flat(sa_acc_flat),
@@ -129,6 +142,9 @@ SystolicArray4x4Int systolic_array_unit (
     .mat_b_flat(sa_b_flat),
     .mat_out_flat(sa_out_flat)
 );
+`else
+assign sa_out_flat = 512'd0;
+`endif
 
 always @(*) begin
     sa_acc_flat = 512'd0;

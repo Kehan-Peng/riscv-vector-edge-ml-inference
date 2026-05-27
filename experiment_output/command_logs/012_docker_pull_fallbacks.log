@@ -1,0 +1,27 @@
+22.04: Pulling from library/ubuntu
+99267111abcc: Pulling fs layer
+d196783ba1d4: Download complete
+99267111abcc: Download complete
+99267111abcc: Pull complete
+Digest: sha256:4f838adc7181d9039ac795a7d0aba05a9bd9ecd480d294483169c5def983b64d
+Status: Downloaded newer image for ubuntu:22.04
+docker.io/library/ubuntu:22.04
+latest: Pulling from hdlc/yosys
+125772f020f9: Pulling fs layer
+9e7329d0d6f2: Pulling fs layer
+6bf71860a57a: Pulling fs layer
+b6cd8cf58413: Pulling fs layer
+b7f91549542c: Pulling fs layer
+b7f91549542c: Download complete
+b7f91549542c: Pull complete
+6bf71860a57a: Download complete
+b6cd8cf58413: Download complete
+6bf71860a57a: Pull complete
+125772f020f9: Download complete
+9e7329d0d6f2: Download complete
+9e7329d0d6f2: Pull complete
+b6cd8cf58413: Pull complete
+125772f020f9: Pull complete
+Digest: sha256:58c0c80e41fd96b4b90da53c730aa3c43051f0cf2a6c6e336bd012281479df22
+Status: Downloaded newer image for hdlc/yosys:latest
+docker.io/hdlc/yosys:latest

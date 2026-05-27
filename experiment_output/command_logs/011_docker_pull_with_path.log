@@ -1,0 +1,25 @@
+Error response from daemon: no matching manifest for linux/arm64/v8 in the manifest list entries: no match for platform in manifest: not found
+latest: Pulling from verilator/verilator
+d68891e4a991: Pulling fs layer
+818154cda96d: Pulling fs layer
+2f8632132722: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+32632ef39e32: Pulling fs layer
+c28f56ffb704: Pulling fs layer
+4f4fb700ef54: Download complete
+2547baf806cb: Download complete
+c28f56ffb704: Download complete
+d68891e4a991: Download complete
+818154cda96d: Download complete
+818154cda96d: Pull complete
+32632ef39e32: Download complete
+2f8632132722: Download complete
+4f4fb700ef54: Pull complete
+2f8632132722: Pull complete
+32632ef39e32: Pull complete
+c28f56ffb704: Pull complete
+d68891e4a991: Pull complete
+Digest: sha256:342bf0e4468892f1abec354433c8332f177bc589f3553dbbd07b43fcec13eeb2
+Status: Downloaded newer image for verilator/verilator:latest
+docker.io/verilator/verilator:latest
+Error response from daemon: pull access denied for yosys/yosys, repository does not exist or may require 'docker login'

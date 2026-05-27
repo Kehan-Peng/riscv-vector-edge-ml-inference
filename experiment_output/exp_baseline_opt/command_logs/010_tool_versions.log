@@ -1,0 +1,6 @@
+gcc=riscv64-linux-gnu-gcc
+objdump=riscv64-linux-gnu-objdump
+qemu=qemu-riscv64
+qemu_args=-L /usr/riscv64-linux-gnu
+riscv64-linux-gnu-gcc (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0
+qemu-riscv64 version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.30)
